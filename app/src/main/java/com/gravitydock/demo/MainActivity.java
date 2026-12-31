@@ -15,6 +15,7 @@ import com.gravitydock.sdk.GravityDockSDKPayListener;
 import com.gravitydock.sdk.GravityDockSDKTrack;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -102,18 +103,35 @@ public class MainActivity extends AppCompatActivity {
     // ───────────────────────────── 支付 ─────────────────────────────
 
     public void payClick(View view) {
-        GravityDockPayParams params = new GravityDockPayParams.Builder(1.00)
+        GravityDockPayParams params = new GravityDockPayParams.Builder(13.00)
                 .paypointCode("gravity_dock_product_1")
-                .productName("60钻石")
+                .productId("游戏商品id")
+                .productName("副本闯关券")
+                .productDesc("游侠商品描述")
+                .productCount(2)
                 .merchantOrderNo("cp_order_" + System.currentTimeMillis())
                 .build();
         GravityDockSDKPay.pay(this, params, new GravityDockSDKPayListener() {
             @Override
             public void onPaySuccess(JSONObject properties) {
                 showMsg("支付成功");
-                // 支付成功后上报付费事件（payAmount 单位：分，内部自动 flush）
-                GravityDockSDKTrack.trackPayEvent(100, "CNY",
-                        "order_" + System.currentTimeMillis(), "60钻石", "GravityDock");
+                // 支付成功后上报付费事件（payAmount 单位：分，自动上报）
+                // otherParams 必需，巨量、广点通、穿山甲等三方统计SDK会读取
+                // name/id/num 与支付参数对应；type/channel/currency 支付参数无对应字段，填示例值
+                JSONObject payOtherParams = new JSONObject();
+                try {
+                    payOtherParams.put("type", "gift");
+                    payOtherParams.put("name", params.productName);
+                    payOtherParams.put("id", params.productId);
+                    payOtherParams.put("num", params.productCount);
+                    payOtherParams.put("channel", "wechat");
+                    payOtherParams.put("currency", "CNY");
+                } catch (JSONException e) {
+                    throw new RuntimeException(e);
+                }
+                // payAmount 与支付金额对应：params.amount 单位为元，上报需转为分
+                GravityDockSDKTrack.trackPayEvent((int) (params.amount * 100), "CNY",
+                        params.merchantOrderNo, params.productName, "GravityDock", payOtherParams);
             }
 
             @Override
